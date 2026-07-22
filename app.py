@@ -9,11 +9,14 @@ import traceback
 from rdflib import URIRef
 from datetime import datetime
 import urllib
+import requests
 
 from lib import SparqlProxy, ApiError, Config, enable_proxy
-
+import logging
+logger = logging.getLogger(__name__)
 
 def file_info(path, name):
+    """Return basic file metadata for a file in a directory."""
     stat = os.stat(os.path.join(path, name))
     return {
         "name": name,
@@ -23,6 +26,7 @@ def file_info(path, name):
 
 
 def jsonify(data, status=200, indent=3, sort_keys=False):
+    """Create a JSON response with standard API headers."""
     response = make_response(json.dumps(
         data, indent=indent, sort_keys=sort_keys))
     response.headers['Content-Type'] = 'application/json; charset=utf-8'
@@ -36,6 +40,7 @@ app = Flask(__name__)
 
 
 def render(template, **vars):
+    """Render a template and derive a page title from its filename."""
     # TODO: better title?
     subtitle = template.split(".")[0]
     config = app.config
@@ -44,6 +49,7 @@ def render(template, **vars):
 
 @app.errorhandler(ApiError)
 def handle_api_error(error):
+    """Convert ApiError instances to JSON HTTP responses."""
     response = jsonify(error.to_dict())
     response.status_code = error.status
     return response
@@ -51,6 +57,7 @@ def handle_api_error(error):
 
 @app.errorhandler(Exception)
 def handle_exception(error):
+    """Fallback exception handler that wraps unknown errors as ApiError."""
     if app.config["debug"]:
         print(traceback.format_exc())
     if hasattr(error, 'message'):
@@ -59,19 +66,23 @@ def handle_exception(error):
         message = str(error)
     return handle_api_error(ApiError(message))
 
+DEMO_COLL_ID = 7
 
 @app.route('/')
 def index():
-    return render('index.html')
+    """Render the landing page."""
+    return render('index.html',graph_title="test", coll_id=DEMO_COLL_ID)
 
 
 @app.route('/license')
 def license():
+    """Render the project license page."""
     return render('license.html')
 
 
 @app.context_processor
 def utility_processor():
+    """Expose helpers for template rendering."""
     return dict(URIRef=URIRef)
 
 
@@ -89,6 +100,10 @@ rdf_formats = {
     'text/rdf+n3': 'n3'
 }
 
+@app.route('/collection_js/<int:id>')
+def collection_js(id):
+    """Get collection metadata as JSON from the importer service."""
+    return requests.get(f"http://importer:5020/collection/{id}").json()
 
 @app.route('/collection', defaults={'id': None, 'path': None})
 @app.route('/collection/', defaults={'id': None, 'path': None})
@@ -96,6 +111,7 @@ rdf_formats = {
 @app.route('/collection/<int:id>/', defaults={'path': ""})
 @app.route('/collection/<int:id>/<path:path>')
 def collection(id, path):
+    """Render collection pages, stage files, or serialized RDF for a collection."""
     if not id:
         # TODO: server RDF as well
         return render('collections.html')
@@ -157,6 +173,7 @@ def collection(id, path):
 @app.route('/terminology')
 @app.route('/terminology/')
 def terminology():
+    """Render the terminology overview page."""
     # TODO: server RDF as well
     return render('terminologies.html')
 
@@ -164,36 +181,43 @@ def terminology():
 @app.route('/mappings')
 @app.route('/mappings/')
 def mappings():
+    """Render the mappings page."""
     return render('mappings.html')
 
 
 @app.route('/reports')
 @app.route('/reports/')
 def reports():
+    """Render reports and expose urllib helpers to templates."""
     return render('reports.html', urllib=urllib)
 
 
 @app.route('/api/sparql', methods=('GET', 'POST'))
 def sparql_api():
+    """Proxy SPARQL API requests to the configured endpoint."""
     return app.config["sparql-proxy"].proxyRequest(request)
 
 
 @app.route('/sparql')
 def sparql_form():
-    return render('sparql.html')
+    """Render the SPARQL query form."""
+    return render('sparql.html', **config)
 
 
 @app.route('/tools')
 def tools():
+    """Render the tools page."""
     return render('tools.html')
 
 
 def quit(msg):
+    """Print an error message and terminate the process."""
     print(msg, file=sys.stderr)
     sys.exit(1)
 
 
 def init(**config):
+    """Initialize app config, SPARQL proxy, and optional tool proxies."""
     for key in config.keys():
         app.config[key] = config[key]
 
@@ -211,6 +235,8 @@ def init(**config):
 
 
 if __name__ == '__main__':
+    logging.basicConfig(filename='app.log', level=logging.INFO)
+    logger.info('Started')
     parser = ArgumentParser()
     parser.add_argument('-p', '--port', type=int,
                         default=8000, help="Server port")
@@ -223,6 +249,9 @@ if __name__ == '__main__':
 
     try:
         config = Config(args.config, args.debug)
+        if demos := config.data.get('demo',[]):
+            DEMO_COLL_ID = demos[0].get('coll_id', 7)
+            logger.info(f"Using demo collection ID: {DEMO_COLL_ID}")   
     except Exception as err:
         quit(str(err))
 
@@ -233,3 +262,4 @@ if __name__ == '__main__':
         serve(app, host="0.0.0.0", port=args.port, threads=8)
     else:
         app.run(host="0.0.0.0", port=args.port, debug=config["debug"])
+    logger.info('Finished')   

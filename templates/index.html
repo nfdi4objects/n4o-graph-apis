@@ -1,30 +1,67 @@
 {% extends 'base.html' %}
 
 {% block content %}
-  <p>
-    This page provides an API prototype to the <b>NFDI4Objects Knowledge Graph</b>. The
-    Knowledge Graph integrates research data about cultural heritage objects within
-    <a href="https://www.nfdi4objects.net/">NFD4Objects</a>.
-    The following APIs are provided:
-  </p>
-  <ul>
-    <li>
-      <p>
-        <a href="https://www.w3.org/TR/2013/REC-sparql11-protocol-20130321/#query-operation">SPARQL</a> query API
-        to the <b><a href="sparql">RDF triple store</a></b>
-        at <code>/api/sparql</code>
-        (see <a href="https://sparqlexplorer.app/#/?endpoint=https%3A%2F%2Fgraph.nfdi4objects.net%2Fapi%2Fsparql">SPARQLExplorer</a> for inspection).
-      </p>
-    </li>
-    <li>
-      <p>
-        Linked Open Data (LOD) about <a href="/collection/">collections of research data in the graph</a> 
-        for collection URIs in the URI namespace <a href="{{ base }}collection/">{{ base }}collection/</a> (<tt>collection:</tt>).
-      </p>
-    </li>
-  </ul>
-  <p>
-    Please consult <b><a href="https://nfdi4objects.github.io/n4o-graph/">the manual</a></b>
-    for background and details!
-  </p>
+
+<div class="layout">
+  <aside class="panel left">
+    <p>
+      This page provides an API prototype to the <b>NFDI4Objects Knowledge Graph</b>. The
+      Knowledge Graph integrates research data about cultural heritage objects within
+      <a href="https://www.nfdi4objects.net/">NFD4Objects</a>.
+      The following APIs are provided:
+    </p>
+    <ul>
+      <li>
+        <p>
+          <a href="https://www.w3.org/TR/2013/REC-sparql11-protocol-20130321/#query-operation">SPARQL</a> query API
+          to the <b><a href="sparql">RDF triple store</a></b>
+          at <code>/api/sparql</code>
+          (see <a href="https://sparqlexplorer.app/#/?endpoint=https%3A%2F%2Fgraph.nfdi4objects.net%2Fapi%2Fsparql">SPARQLExplorer</a> for inspection).
+        </p>
+      </li>
+      <li>
+        <p>
+          Linked Open Data (LOD) about <a href="/collection/">collections of research data in the graph</a>
+          for collection URIs in the
+          <a href="https://graph.nfdi4objects.net/collection/">https://graph.nfdi4objects.net/collection/</a> (n4oc) namespace
+          and terminology URIs in the
+          <a href="https://bartoc.org/">http://bartoc.org/en/node/</a> namespace.
+        </p>
+      </li>
+    </ul>
+    <p>
+      Please consult <b><a href="https://nfdi4objects.github.io/n4o-graph/">the manual</a></b>
+      for background and details!
+    </p>
+  </aside>
+  <main class="graph">
+    <h5 id="graph_title"></h5>
+    <div id="cy"></div>
+  </main>
+
+  <aside class="panel right">
+    <button id="resetViewBtn">Reset highlighted</button>
+
+    <div class="section">
+      <h3>Details</h3>
+      <div id="details" class="meta">
+        <span class="muted">Click on a node or edge.</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Legend</h3>
+      <div id="legend" class="legend"></div>
+    </div>
+    <div id="status" class="status">No data loaded yet.</div>
+  </aside>
+</div>
+
+<script src="{{url_for('static',filename='node_modules/cytoscape/dist/cytoscape.min.js')}}"></script>
+<link rel="stylesheet" href="{{url_for('static',filename='cyto.css')}}" />
+<script src="{{url_for('static',filename='index.js')}}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () { show_graph("cy", "{{ coll_id }}"); });
+  document.getElementById("resetViewBtn").addEventListener("click", resetView);
+</script>
 {% endblock %}

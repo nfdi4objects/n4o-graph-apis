@@ -10,6 +10,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@triply/yasr": "^4.2.28"
+    "@triply/yasr": "^4.2.28",
+    "cytoscape": "^3.34.0"
   }
 }

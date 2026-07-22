@@ -6,3 +6,4 @@ pyyaml
 rdflib
 SPARQLWrapper
 python-mimeparse
+flask_cors

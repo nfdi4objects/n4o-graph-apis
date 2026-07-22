@@ -11,3 +11,4 @@ package-lock.json
 # config files
 config.yaml
 .env
+tmp/

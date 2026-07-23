@@ -1,4 +1,3 @@
-const endpoint = "/api/sparql";
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const PADDING = 30;
 const TYPE_COLORS = [
@@ -13,24 +12,58 @@ PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> 
 PREFIX coll: <https://graph.nfdi4objects.net/collection/>
 PREFIX n4oc: <https://graph.nfdi4objects.net/id/>`;
-
-function sparql_type_spo(coll_index, type_url, limit = null) {
-    const limit_str = limit ? " LIMIT " + limit : "";
-    return `
-${sparql_prefixes}
-SELECT * FROM coll:${coll_index} {
-    ?s ?p ?o ;
-        rdf:type ${type_url} .
-}${limit_str}`;
+/**
+ * Extracts the short label from a URI by taking the last part after '/' or '#'
+ * @param {string} value - The URI or value to extract the label from
+ * @returns {string} The short label, or empty string if value is falsy
+ * @example shortLabel('http://example.com/resource#id') // returns 'id'
+ */
+function shortLabel(value) {
+    if (!value) return "";
+    const parts = value.split(/[\/#]/);
+    return parts[parts.length - 1] || value;
 }
 
-async function get_spo_data(query) {
+/**
+ * Escapes HTML special characters to prevent XSS attacks
+ * @param {*} value - The value to escape (will be converted to string)
+ * @returns {string} The HTML-escaped string
+ * @example escapeHtml('<script>alert("xss")</script>') // returns '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;'
+ */
+function escapeHtml(value) {
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+}
+
+/**
+ * Creates a SPARQL query to retrieve subject-predicate-object triples for a specific type
+ * @param {number} coll_index - The collection index to query
+ * @param {string} type_url - The RDF type URL to filter by
+ * @param {number|null} limit - Optional limit on number of results (minimum 1)
+ * @returns {string} A SPARQL SELECT query string
+ */
+function create_spo_query(coll_index, type_url, limit = null) {
+    const limit_str = limit ? " LIMIT " + Math.max(1, parseInt(limit)) : "";
+    return `${sparql_prefixes} SELECT * FROM coll:${coll_index} {?s ?p ?o; rdf:type ${type_url} .}${limit_str}`;
+}
+
+/**
+ * Sends a SPARQL query to the API endpoint and returns the bindings
+ * @async
+ * @param {string} query - The SPARQL query to execute
+ * @returns {Promise<Array>} Array of result bindings from the query, or empty array on error
+ */
+async function request_spo(query) {
     const f_param = { method: "GET", headers: { "Content-Type": "application/sparql-query" } };
-    const response = await fetch(endpoint + "?query=" + encodeURIComponent(query), f_param);
-    if (!response.ok) 
-        return [];
-    const data = await response.json();
-    return data?.results?.bindings || [];
+    const response = await fetch("/api/sparql?query=" + encodeURIComponent(query), f_param);
+    if (response.ok) {
+        const data = await response.json();
+        return data?.results?.bindings || [];
+    }
+    return [];
 }
 
 let cyto_style = [
@@ -83,21 +116,19 @@ let cyto_style = [
 ];
 
 
-function shortLabel(value) {
-    if (!value) return "";
-    const parts = value.split(/[\/#]/);
-    return parts[parts.length - 1] || value;
-}
 
-function escapeHtml(value) {
-    return String(value)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
-}
-
+/**
+ * N4OGraph is a class for visualizing RDF knowledge graphs using Cytoscape
+ * It manages graph data, filtering, highlighting, and user interactions
+ */
 class N4OGraph {
+    /**
+     * Creates an N4OGraph instance
+     * @param {Object} options - Configuration options
+     * @param {string} options.containerId - ID of the HTML element to contain the graph (default: "cy")
+     * @param {Array} options.style - Cytoscape style configuration (default: cyto_style)
+     * @param {number} options.coll_id - Collection ID to load data from (default: 8)
+     */
     constructor({ containerId = "cy", style = cyto_style, coll_id = 8 } = {}) {
         console.log("Create graph")
         this.coll_id = coll_id;
@@ -117,12 +148,21 @@ class N4OGraph {
         this.bindUiEvents();
     }
 
+    /**
+     * Cleans up the graph instance by removing all event listeners and destroying Cytoscape
+     */
     destroy() {
         this.listeners.forEach(off => off());
         this.listeners = [];
         this.cyto.destroy();
     }
 
+    /**
+     * Creates a debounced version of a function that delays execution until after the specified delay
+     * @param {Function} fn - The function to debounce
+     * @param {number} delay - Delay in milliseconds (default: 150)
+     * @returns {Function} A debounced version of the function
+     */
     debounce(fn, delay = 150) {
         let timer;
         return (...args) => {
@@ -131,6 +171,11 @@ class N4OGraph {
         };
     }
 
+    /**
+     * Returns a color for the given RDF type, assigning new colors cyclically from TYPE_COLORS
+     * @param {string} typeValue - The RDF type URI
+     * @returns {string} A hex color code assigned to this type
+     */
     colorForType(typeValue) {
         if (!this.colorByType.has(typeValue)) {
             const index = this.colorByType.size % TYPE_COLORS.length;
@@ -139,6 +184,10 @@ class N4OGraph {
         return this.colorByType.get(typeValue);
     }
 
+    /**
+     * Attaches event handlers for node, edge, and canvas tap events
+     * Shows details and highlights relevant elements when tapped
+     */
     bindGraphEvents() {
         this.cyto.on("tap", "node", (event) => {
             const node = event.target;
@@ -161,6 +210,11 @@ class N4OGraph {
         });
     }
 
+    /**
+     * Attaches event listeners to UI filter controls (text, predicate, type edges, connected)
+     * Text filter uses debounced input; others use immediate change handlers
+     * All listeners are tracked for cleanup on destroy
+     */
     bindUiEvents() {
         const textFilter = document.getElementById("textFilter");
         const predicateFilter = document.getElementById("predicateFilter");
@@ -182,10 +236,18 @@ class N4OGraph {
         bind(onlyConnected, "change", onApplyNow);
     }
 
+    /**
+     * Removes all highlight and fade styling from graph elements
+     */
     clearHighlight() {
         this.cyto.elements().removeClass("faded highlighted");
     }
 
+    /**
+     * Highlights a node and its neighborhood (connected edges and adjacent nodes)
+     * Fades all other elements for focus
+     * @param {Object} node - Cytoscape node object to highlight
+     */
     highlightNeighborhood(node) {
         this.cyto.elements().addClass("faded");
         node.removeClass("faded").addClass("highlighted");
@@ -193,6 +255,11 @@ class N4OGraph {
         node.neighborhood().removeClass("faded").addClass("highlighted");
     }
 
+    /**
+     * Highlights an edge and its source/target nodes
+     * Fades all other elements for focus
+     * @param {Object} edge - Cytoscape edge object to highlight
+     */
     highlightEdge(edge) {
         this.cyto.elements().addClass("faded");
         edge.removeClass("faded").addClass("highlighted");
@@ -200,6 +267,11 @@ class N4OGraph {
         edge.target().removeClass("faded").addClass("highlighted");
     }
 
+    /**
+     * Displays detailed information about a node in the details panel
+     * Shows label, URI, types, and edge count
+     * @param {Object} node - Cytoscape node object
+     */
     showNodeDetails(node) {
         const data = node.data();
         const types = Array.isArray(data.types) ? data.types : [];
@@ -217,6 +289,11 @@ class N4OGraph {
         if (details) details.innerHTML = html;
     }
 
+    /**
+     * Displays detailed information about an edge in the details panel
+     * Shows predicate, source, and target nodes
+     * @param {Object} edge - Cytoscape edge object
+     */
     showEdgeDetails(edge) {
         const data = edge.data();
         const html = `
@@ -229,6 +306,10 @@ class N4OGraph {
         if (details) details.innerHTML = html;
     }
 
+    /**
+     * Updates the legend display with type-to-color mappings
+     * Displays each RDF type with its assigned color
+     */
     updateLegend() {
         const legend = document.getElementById("legend");
         if (!legend) return;
@@ -247,6 +328,10 @@ class N4OGraph {
   `).join("");
     }
 
+    /**
+     * Populates the predicate filter dropdown with unique predicates from the graph
+     * Sorts predicates alphabetically
+     */
     populatePredicateFilter() {
         const select = document.getElementById("predicateFilter");
         if (!select) return;
@@ -256,6 +341,11 @@ class N4OGraph {
             predicates.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(shortLabel(p))}</option>`).join("");
     }
 
+    /**
+     * Converts SPARQL result bindings into graph nodes and edges
+     * Extracts types and assigns colors based on RDF type
+     * @param {Array} bindings - SPARQL query result bindings (s, p, o triples)
+     */
     buildGraphFromBindings(bindings) {
         const nodeMap = new Map();
         const edges = [];
@@ -307,6 +397,10 @@ class N4OGraph {
         this.updateLegend();
     }
 
+    /**
+     * Retrieves current filter values from UI controls
+     * @returns {Object} Object with properties: text, predicate, hideTypeEdges, onlyConnected
+     */
     getFilterValues() {
         const text = (document.getElementById("textFilter")?.value || "").trim().toLowerCase();
         const predicate = document.getElementById("predicateFilter")?.value || "";
@@ -315,6 +409,11 @@ class N4OGraph {
         return { text, predicate, hideTypeEdges, onlyConnected };
     }
 
+    /**
+     * Applies current filter settings to the graph visualization
+     * Filters nodes and edges based on text search, predicate, type edges, and connectivity
+     * Updates the graph layout and status display
+     */
     applyFilters() {
         const { text, predicate, hideTypeEdges, onlyConnected } = this.getFilterValues();
 
@@ -369,17 +468,23 @@ class N4OGraph {
         this.clearHighlight();
     }
 
+    /**
+     * Loads graph data from SPARQL API for Inscription and Activity types
+     * Builds the graph and applies initial filters
+     * Updates status display during loading
+     * @async
+     */
     async loadGraph() {
         const status = document.getElementById("status");
         if (status)
             status.textContent = "Load data...";
 
-        const limitSPO = 25;
-        const query_inscription = sparql_type_spo(this.coll_id, "<http://ontology.ogham.link/Inscription>",limitSPO)
-        const query_activity = sparql_type_spo(this.coll_id, "<http://www.w3.org/ns/prov#Activity>",limitSPO)
+        const sparql_query = (s) => create_spo_query(this.coll_id, s, 25);
+        const query_inscription = sparql_query("<http://ontology.ogham.link/Inscription>");
+        const query_activity = sparql_query("<http://www.w3.org/ns/prov#Activity>");
 
-        const b_ins = await get_spo_data(query_inscription)
-        const b_act = await get_spo_data(query_activity)
+        const b_ins = await request_spo(query_inscription)
+        const b_act = await request_spo(query_activity)
         const bindings = b_ins.concat(b_act);
 
         this.buildGraphFromBindings(bindings);
@@ -388,6 +493,9 @@ class N4OGraph {
             status.textContent = "No results.";
     }
 
+    /**
+     * Resets the view by clearing all highlighting
+     */
     resetView() {
         //this.cyto.fit(undefined, 30);
         //this.cyto.center();
@@ -395,6 +503,11 @@ class N4OGraph {
     }
 }
 
+/**
+ * Fetches and displays collection information in the specified element
+ * @param {string} item_id - HTML element ID to populate with collection info
+ * @param {number} coll_id - Collection ID to fetch info for
+ */
 function showCollectionInfo(item_id, coll_id) {
     let item = document.getElementById(item_id);
     if (item) {
@@ -409,6 +522,12 @@ function showCollectionInfo(item_id, coll_id) {
     }
 }
 
+/**
+ * Initializes and displays a graph for the specified collection
+ * Destroys any existing graph instance and creates a new one
+ * @param {string} graph_id - HTML element ID to contain the graph
+ * @param {number} coll_index - Collection ID to display
+ */
 function show_graph(graph_id, coll_index) {
     if (graphApp)
         graphApp.destroy();
@@ -417,6 +536,9 @@ function show_graph(graph_id, coll_index) {
     graphApp.loadGraph();
 }
 
+/**
+ * Resets the view of the currently active graph instance
+ */
 function resetView() {
     if (graphApp)
         graphApp.resetView();

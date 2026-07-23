@@ -71,7 +71,7 @@ DEMO_COLL_ID = 7
 @app.route('/')
 def index():
     """Render the landing page."""
-    return render('index.html',graph_title="test", coll_id=DEMO_COLL_ID)
+    return render('index.html', coll_id=DEMO_COLL_ID)
 
 
 @app.route('/license')

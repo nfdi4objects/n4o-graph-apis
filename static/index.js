@@ -129,9 +129,8 @@ class N4OGraph {
      * @param {Array} options.style - Cytoscape style configuration (default: cyto_style)
      * @param {number} options.coll_id - Collection ID to load data from (default: 8)
      */
-    constructor({ containerId = "cy", style = cyto_style, coll_id = 8 } = {}) {
+    constructor({ containerId = "cy", style = cyto_style } = {}) {
         console.log("Create graph")
-        this.coll_id = coll_id;
         this.rawNodes = [];
         this.rawEdges = [];
         this.colorByType = new Map();
@@ -474,12 +473,12 @@ class N4OGraph {
      * Updates status display during loading
      * @async
      */
-    async loadGraph() {
+    async loadGraph(coll_id=8,query_limit=50) {
         const status = document.getElementById("status");
         if (status)
             status.textContent = "Load data...";
 
-        const sparql_query = (s) => create_spo_query(this.coll_id, s, 25);
+        const sparql_query = (s) => create_spo_query(coll_id, s, query_limit);
         const query_inscription = sparql_query("<http://ontology.ogham.link/Inscription>");
         const query_activity = sparql_query("<http://www.w3.org/ns/prov#Activity>");
 
@@ -532,8 +531,8 @@ function show_graph(graph_id, coll_index) {
     if (graphApp)
         graphApp.destroy();
     showCollectionInfo("graph_title", coll_index);
-    graphApp = new N4OGraph({ containerId: graph_id, style: cyto_style, coll_id: coll_index });
-    graphApp.loadGraph();
+    graphApp = new N4OGraph({ containerId: graph_id, style: cyto_style});
+    graphApp.loadGraph(coll_id=coll_index, query_limit = 100);
 }
 
 /**

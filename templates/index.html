@@ -62,7 +62,8 @@
 <link rel="stylesheet" href="{{url_for('static',filename='cyto.css')}}" />
 <script src="{{url_for('static',filename='index.js')}}"></script>
 <script>
-  document.addEventListener('DOMContentLoaded', function () { show_graph("cy", "{{ coll_id }}"); });
+  //console.log("Loading graph for collection ID: {{ coll_id }} with limit: {{ coll_limit }}");
+  document.addEventListener('DOMContentLoaded', function () { show_graph("cy", "{{ coll_id }}", "{{ coll_limit }}"); });
   document.getElementById("resetViewBtn").addEventListener("click", resetView);
 </script>
 {% endblock %}

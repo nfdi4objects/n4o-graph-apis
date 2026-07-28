@@ -67,11 +67,12 @@ def handle_exception(error):
     return handle_api_error(ApiError(message))
 
 DEMO_COLL_ID = 7
+DEMO_COLL_LIMIT = 44
 
 @app.route('/')
 def index():
     """Render the landing page."""
-    return render('index.html', coll_id=DEMO_COLL_ID)
+    return render('index.html', coll_id=DEMO_COLL_ID, coll_limit=DEMO_COLL_LIMIT)
 
 
 @app.route('/license')
@@ -251,7 +252,8 @@ if __name__ == '__main__':
         config = Config(args.config, args.debug)
         if demos := config.data.get('demo',[]):
             DEMO_COLL_ID = demos[0].get('coll_id', 7)
-            logger.info(f"Using demo collection ID: {DEMO_COLL_ID}")   
+            DEMO_COLL_LIMIT = demos[0].get('coll_limit', 25)
+            logger.info(f"Using demo collection ID: {DEMO_COLL_ID}, limit: {DEMO_COLL_LIMIT}")
     except Exception as err:
         quit(str(err))
 

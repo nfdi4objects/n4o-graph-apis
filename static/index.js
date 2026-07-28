@@ -130,7 +130,6 @@ class N4OGraph {
      * @param {number} options.coll_id - Collection ID to load data from (default: 8)
      */
     constructor({ containerId = "cy", style = cyto_style } = {}) {
-        console.log("Create graph")
         this.rawNodes = [];
         this.rawEdges = [];
         this.colorByType = new Map();
@@ -473,7 +472,7 @@ class N4OGraph {
      * Updates status display during loading
      * @async
      */
-    async loadGraph(coll_id=8,query_limit=50) {
+    async loadGraph(coll_id = 8, query_limit = 50) {
         const status = document.getElementById("status");
         if (status)
             status.textContent = "Load data...";
@@ -525,14 +524,15 @@ function showCollectionInfo(item_id, coll_id) {
  * Initializes and displays a graph for the specified collection
  * Destroys any existing graph instance and creates a new one
  * @param {string} graph_id - HTML element ID to contain the graph
- * @param {number} coll_index - Collection ID to display
+ * @param {string} coll_index - Collection ID to display
+ * @param {string} coll_limit - Limit for sample triples
  */
-function show_graph(graph_id, coll_index) {
+function show_graph(graph_id, coll_index, query_limit) {
     if (graphApp)
         graphApp.destroy();
     showCollectionInfo("graph_title", coll_index);
-    graphApp = new N4OGraph({ containerId: graph_id, style: cyto_style});
-    graphApp.loadGraph(coll_id=coll_index, query_limit = 100);
+    graphApp = new N4OGraph({ containerId: graph_id, style: cyto_style });
+    graphApp.loadGraph(coll_id = parseInt(coll_index), query_limit = parseInt(query_limit));
 }
 
 /**

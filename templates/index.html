@@ -61,9 +61,10 @@
 <script src="{{url_for('static',filename='node_modules/cytoscape/dist/cytoscape.min.js')}}"></script>
 <link rel="stylesheet" href="{{url_for('static',filename='cyto.css')}}" />
 <script src="{{url_for('static',filename='index.js')}}"></script>
+<meta id="sparql_cmds" data-values="{{sparql_cmds}}" />
 <script>
-  //console.log("Loading graph for collection ID: {{ coll_id }} with limit: {{ coll_limit }}");
-  document.addEventListener('DOMContentLoaded', function () { show_graph("cy", "{{ coll_id }}", "{{ coll_limit }}"); });
+  const sparql_cmds = JSON.parse(document.getElementById("sparql_cmds").dataset.values);
+  document.addEventListener('DOMContentLoaded', function () { show_graph("cy", "{{ coll_id }}", sparql_cmds); });
   document.getElementById("resetViewBtn").addEventListener("click", resetView);
 </script>
 {% endblock %}

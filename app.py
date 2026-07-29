@@ -68,11 +68,13 @@ def handle_exception(error):
 
 DEMO_COLL_ID = 7
 DEMO_COLL_LIMIT = 44
+DEMO_SPARQL_CMDS = []
 
 @app.route('/')
 def index():
     """Render the landing page."""
-    return render('index.html', coll_id=DEMO_COLL_ID, coll_limit=DEMO_COLL_LIMIT)
+    commands = json.dumps(list(DEMO_SPARQL_CMDS)) if DEMO_SPARQL_CMDS else "[]"
+    return render('index.html', coll_id=DEMO_COLL_ID, coll_limit=DEMO_COLL_LIMIT, sparql_cmds=commands)
 
 
 @app.route('/license')
@@ -251,9 +253,11 @@ if __name__ == '__main__':
     try:
         config = Config(args.config, args.debug)
         if demos := config.data.get('demo',[]):
-            DEMO_COLL_ID = demos[0].get('coll_id', 7)
-            DEMO_COLL_LIMIT = demos[0].get('coll_limit', 25)
-            logger.info(f"Using demo collection ID: {DEMO_COLL_ID}, limit: {DEMO_COLL_LIMIT}")
+            dget = lambda key, default=None: demos[0].get(key, default)
+            DEMO_COLL_ID = dget('coll_id', 7)
+            DEMO_COLL_LIMIT = dget('coll_limit', 25)
+            DEMO_SPARQL_CMDS = [ open(x).read() for x in dget('sparql_files', []) if os.path.isfile(x) ]
+            logger.info(f"Demo collection ID: {DEMO_COLL_ID}, limit: {DEMO_COLL_LIMIT}, SPARQL files: {DEMO_SPARQL_CMDS}")
     except Exception as err:
         quit(str(err))
 
@@ -265,3 +269,4 @@ if __name__ == '__main__':
     else:
         app.run(host="0.0.0.0", port=args.port, debug=config["debug"])
     logger.info('Finished')   
+    

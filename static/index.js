@@ -66,6 +66,23 @@ async function request_spo(query) {
     return [];
 }
 
+function readTextFile(file) {
+    var rawFile = new XMLHttpRequest(); // XMLHttpRequest (often abbreviated as XHR) is a browser object accessible in JavaScript that provides data in XML, JSON, but also HTML format, or even a simple text using HTTP requests.
+    rawFile.open("GET", file, false); // Open with method GET the file with the link file ,  false (synchronous)
+    rawFile.onreadystatechange = function ()
+    {
+        if(rawFile.readyState === 4) // readyState = 4: request finished and response is ready
+        {
+            if(rawFile.status === 200) // Status 200: "OK"
+            {
+                var allText = rawFile.responseText; // Returns the response data as a string
+                console.log(allText); // Display text in the console
+            }
+        }
+    }
+    rawFile.send(null); // Sends the request to the server Used for GET requests with param null
+}
+
 let cyto_style = [
     {
         selector: "node",
@@ -467,30 +484,27 @@ class N4OGraph {
     }
 
     /**
-     * Loads graph data from SPARQL API for Inscription and Activity types
+     * Loads graph data from SPARQL commands
      * Builds the graph and applies initial filters
      * Updates status display during loading
      * @async
      */
-    async loadGraph(coll_id = 8, query_limit = 50) {
+    async loadGraph(sparql_commands) {
         const status = document.getElementById("status");
         if (status)
             status.textContent = "Load data...";
-
-        const sparql_query = (s) => create_spo_query(coll_id, s, query_limit);
-        const query_inscription = sparql_query("<http://ontology.ogham.link/Inscription>");
-        const query_activity = sparql_query("<http://www.w3.org/ns/prov#Activity>");
-
-        const b_ins = await request_spo(query_inscription)
-        const b_act = await request_spo(query_activity)
-        const bindings = b_ins.concat(b_act);
-
+        // Get bindings 
+        const bindings = [];
+        for (const cmd of sparql_commands) {
+            const bnd = await request_spo(cmd);
+            bindings.push(...bnd);
+        }       
+        // Process bindings
         this.buildGraphFromBindings(bindings);
         this.applyFilters();
         if (!bindings.length && status)
             status.textContent = "No results.";
     }
-
     /**
      * Resets the view by clearing all highlighting
      */
@@ -527,13 +541,15 @@ function showCollectionInfo(item_id, coll_id) {
  * @param {string} coll_index - Collection ID to display
  * @param {string} coll_limit - Limit for sample triples
  */
-function show_graph(graph_id, coll_index, query_limit) {
+function show_graph(graph_id, coll_index, sparql_files) {
     if (graphApp)
         graphApp.destroy();
     showCollectionInfo("graph_title", coll_index);
     graphApp = new N4OGraph({ containerId: graph_id, style: cyto_style });
-    graphApp.loadGraph(coll_id = parseInt(coll_index), query_limit = parseInt(query_limit));
+    graphApp.loadGraph(sparql_files)
 }
+
+
 
 /**
  * Resets the view of the currently active graph instance

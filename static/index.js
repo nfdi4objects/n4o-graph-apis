@@ -515,36 +515,17 @@ class N4OGraph {
     }
 }
 
-/**
- * Fetches and displays collection information in the specified element
- * @param {string} item_id - HTML element ID to populate with collection info
- * @param {number} coll_id - Collection ID to fetch info for
- */
-function showCollectionInfo(item_id, coll_id) {
-    let item = document.getElementById(item_id);
-    if (item) {
-        fetch("/collection_js/" + coll_id)
-            .then(response => response.json())
-            .then(data => {
-                item.innerHTML = `Sample Graph for collection "${data.name}"`;
-            }).catch(error => {
-                item.innerHTML = `Sample Graph for collection not found`;
-                console.error('Error fetching collection data:', error);
-            });
-    }
-}
 
 /**
  * Initializes and displays a graph for the specified collection
  * Destroys any existing graph instance and creates a new one
  * @param {string} graph_id - HTML element ID to contain the graph
  * @param {string} coll_index - Collection ID to display
- * @param {string} coll_limit - Limit for sample triples
  */
-function show_graph(graph_id, coll_index, sparql_files) {
+function show_graph(graph_id, sparql_title, sparql_files) {
     if (graphApp)
         graphApp.destroy();
-    showCollectionInfo("graph_title", coll_index);
+    document.getElementById("graph_title").innerHTML=sparql_title;
     graphApp = new N4OGraph({ containerId: graph_id, style: cyto_style });
     graphApp.loadGraph(sparql_files)
 }

@@ -66,15 +66,14 @@ def handle_exception(error):
         message = str(error)
     return handle_api_error(ApiError(message))
 
-DEMO_COLL_ID = 7
-DEMO_COLL_LIMIT = 44
 DEMO_SPARQL_CMDS = []
+DEMO_SPARQL_TITLE = "Demo SPARQL Queries"
 
 @app.route('/')
 def index():
     """Render the landing page."""
     commands = json.dumps(list(DEMO_SPARQL_CMDS)) if DEMO_SPARQL_CMDS else "[]"
-    return render('index.html', coll_id=DEMO_COLL_ID, coll_limit=DEMO_COLL_LIMIT, sparql_cmds=commands)
+    return render('index.html', sparql_cmds=commands, sparql_title=DEMO_SPARQL_TITLE)
 
 
 @app.route('/license')
@@ -254,10 +253,8 @@ if __name__ == '__main__':
         config = Config(args.config, args.debug)
         if demos := config.data.get('demo',[]):
             dget = lambda key, default=None: demos[0].get(key, default)
-            DEMO_COLL_ID = dget('coll_id', 7)
-            DEMO_COLL_LIMIT = dget('coll_limit', 25)
+            DEMO_SPARQL_TITLE = dget('sparql_title', "Demo SPARQL Queries")
             DEMO_SPARQL_CMDS = [ open(x).read() for x in dget('sparql_files', []) if os.path.isfile(x) ]
-            logger.info(f"Demo collection ID: {DEMO_COLL_ID}, limit: {DEMO_COLL_LIMIT}, SPARQL files: {DEMO_SPARQL_CMDS}")
     except Exception as err:
         quit(str(err))
 

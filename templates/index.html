@@ -64,7 +64,7 @@
 <meta id="sparql_cmds" data-values="{{sparql_cmds}}" />
 <script>
   const sparql_cmds = JSON.parse(document.getElementById("sparql_cmds").dataset.values);
-  document.addEventListener('DOMContentLoaded', function () { show_graph("cy", "{{ coll_id }}", sparql_cmds); });
+  document.addEventListener('DOMContentLoaded', function () { show_graph("cy", sparql_title="{{ sparql_title }}", sparql_cmds); });
   document.getElementById("resetViewBtn").addEventListener("click", resetView);
 </script>
 {% endblock %}

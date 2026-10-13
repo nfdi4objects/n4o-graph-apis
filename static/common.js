@@ -15,7 +15,7 @@ const commonPrefixes = {
   foaf: "http://xmlns.com/foaf/0.1/",
   wgs: "http://www.w3.org/2003/01/geo/wgs84_pos#",
   terminology: `${graphBase}terminology/`,
-  collection: `${graphBase}collection/`,
+  collections: `${graphBase}collections/`,
   mappings: `${graphBase}mappings/`,
   bartoc: "http://bartoc.org/en/node/",
 }

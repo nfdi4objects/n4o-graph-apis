@@ -6,18 +6,18 @@
 
 <p>
   A collection is an individual set of research data imported into the knowledge graph.
-  Each collection is identified by an URI starting with <code>{{ base }}collection/</code>.
+  Each collection is identified by an URI starting with <code>{{ base }}collections/</code>.
   Each collection belongs to a <a href="/repository/">research data repository</a>
   where its data has been published.
 </p>
 <p>
   Information about collections is stored in the
-  RDF graph <a data-sparql="SELECT * FROM collection: { ?subject ?predicate ?object }">{{ base }}collection/</a>.
+  RDF graph <a data-sparql="SELECT * FROM <{{ base }}collections/> { ?subject ?predicate ?object }">{{ base }}collection/</a>.
 </p>
 
 <div data-sparql-table="
-SELECT ?collection ?name ?repository ?license FROM <{{ base }}collection/> WHERE {
-?collection dct:isPartOf <{{ base }}collection/> .
+SELECT ?collection ?name ?repository ?license FROM <{{ base }}collections/> WHERE {
+?collection dct:isPartOf <{{ base }}collections/> .
   OPTIONAL { ?collection schema:name ?name }
   OPTIONAL { ?repository dcat:dataset ?collection }
   OPTIONAL { ?collection dct:license ?license }

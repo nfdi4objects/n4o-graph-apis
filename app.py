@@ -203,7 +203,8 @@ def sparql_api():
 @app.route('/sparql')
 def sparql_form():
     """Render the SPARQL query form."""
-    return render('sparql.html', **config)
+    config = app.config
+    return render('sparql.html', config=config)
 
 
 @app.route('/tools')
@@ -222,7 +223,7 @@ def init(**config):
     """Initialize app config, SPARQL proxy, and optional tool proxies."""
     for key in config.keys():
         app.config[key] = config[key]
-
+        
     endpoint = config["sparql"]
     app.config["sparql-proxy"] = SparqlProxy(endpoint, config["debug"])
 
